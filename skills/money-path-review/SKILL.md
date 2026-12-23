@@ -1,6 +1,6 @@
 ---
 name: money-path-review
-description: Review code that moves or records money: payments, webhooks, wallets, ledgers, holds, transfers, payouts, commissions, subscriptions, invoices, refunds, or anything that happens after a payment (such as issuing a product). Use for any change to such code, and when asked whether it is safe to ship. Traces what happens when each step fails, then reports findings with evidence.
+description: "Review code that moves or records money: payments, webhooks, wallets, ledgers, holds, transfers, payouts, commissions, subscriptions, invoices, refunds, or anything that happens after a payment (such as issuing a product). Use for any change to such code, and when asked whether it is safe to ship. Traces what happens when each step fails, then reports findings with evidence."
 ---
 
 # Money path review
