@@ -43,12 +43,13 @@ Checked against Paystack's documentation on 23 December 2026. Paystack can chang
 | PS02 | Secret in an environment variable that ships to the browser |
 | PS03 | Browser code calling the Paystack API |
 | PS04 | `charge.success` handled with no signature check |
-| PS05 | Signature computed over re-serialised JSON |
-| PS06 | Only the deprecated signature header supported |
+| PS05 | Signature computed over re-serialised JSON, or a fallback that might be |
+| PS06 | A file that reads only the deprecated signature header |
 | PS07 | No constant-time signature comparison |
 | PS08 | No amount comparison |
 | PS09 | No currency comparison |
 | PS10 | No sign of duplicate protection |
-| PS11 | Verification that never checks for `success` |
+| PS11 | A payment confirmed without checking for `success` |
 | PS12 | Amount taken from the request |
 | PS13 | No sign of conversion to the subunit |
+| PS14 | A webhook that answers 200 after an error |
