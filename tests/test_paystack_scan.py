@@ -122,6 +122,52 @@ class ScanTest(unittest.TestCase):
                 self.assertEqual(self.rules({name: f"{code} '{FAKE_KEY}'"}), {"PS01"})
         self.assertEqual(self.rules({"bundle.js": code + "x" * 3000}), set())
 
+    def severities(self, files):
+        self.rules(files)
+        return {f["rule"]: f["severity"] for f in self.result["findings"]}
+
+    def test_check_in_another_file_lowers_the_lead_and_names_the_file(self):
+        amount = "event.data.amount !== order.amountKobo || "
+        files = {"package.json": "{}", "hook.js": SAFE.replace(amount, "")}
+        self.assertEqual(self.severities(files), {"PS08": "critical"})
+        files["settle.js"] = "function settle(payment, o) { if (payment.amount !== o.total) throw new Error(); }"
+        self.assertEqual(self.severities(files), {"PS08": "check"})
+        self.assertIn("settle.js", self.result["findings"][0]["message"])
+
+    def test_check_in_another_product_does_not_lower_the_lead(self):
+        weak = SAFE.replace("event.data.amount !== order.amountKobo || ", "")
+        found = self.severities({"a/package.json": "{}", "a/hook.js": weak, "b/go.mod": "", "b/server.js": SAFE})
+        self.assertEqual(found, {"PS08": "critical"})
+        self.assertEqual(self.result["products"], ["a", "b"])
+
+    def test_deprecated_header_is_reported_for_every_file_that_reads_it(self):
+        old = SAFE.replace("Paystack-Signature", "x-paystack-signature")
+        self.rules({"a/go.mod": "", "a/h.js": old, "b/package.json": "{}", "b/h.js": old})
+        self.assertEqual([f["rule"] for f in self.result["findings"]], ["PS06", "PS06"])
+
+    def test_event_name_alone_is_not_a_status_check(self):
+        code = SAFE.replace("  if (event.data.status !== 'success') return res.sendStatus(200);\n", "")
+        self.assertEqual(self.severities({"h.js": code}), {"PS11": "high"})
+
+    def test_go_equalfold_counts_as_a_currency_check(self):
+        code = SAFE.replace("event.data.currency !== order.currency", '!strings.EqualFold(tx.Currency, "NGN")')
+        self.assertEqual(self.rules({"h.js": code}), set())
+
+    def test_reserialised_body_fallback(self):
+        code = SAFE.replace(".update(req.body)", ".update(raw)") + "\nconst raw = req.rawBody || JSON.stringify(req.body);"
+        self.assertEqual(self.severities({"h.js": code}), {"PS05": "check"})
+
+    def test_answering_200_after_an_error(self):
+        bad = SAFE + "\ntry { credit(); } catch (e) {\n  log(e);\n  res.sendStatus(200);\n}"
+        good = SAFE + "\ntry { credit(); } catch (e) {\n  log(e);\n  res.sendStatus(500);\n}\nres.sendStatus(200);"
+        self.assertEqual(self.rules({"h.js": bad}), {"PS14"})
+        self.assertEqual(self.rules({"h.js": good}), set())
+
+    def test_content_security_policy_is_not_an_api_call(self):
+        code = "window.x = 1;\nconst csp = \"connect-src 'self' https://api.paystack.co\";"
+        self.assertEqual(self.rules({"csp.js": code}), set())
+        self.assertEqual(self.rules({".output/s.js": "window.x; fetch('https://api.paystack.co/bank')"}), set())
+
     def test_missing_path(self):
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(scan.main(["/no/such/path"]), 2)
